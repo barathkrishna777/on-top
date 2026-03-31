@@ -5,6 +5,7 @@ import {
   TaskPriority,
   TaskStatus,
 } from "@/generated/prisma/enums";
+import { sanitizeCommitUrl } from "@/lib/task-constants";
 
 type Ctx = {
   params: Promise<{ projectId: string; taskId: string }>;
@@ -38,6 +39,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     status?: TaskStatus;
     priority?: TaskPriority;
     dueAt?: Date | null;
+    commitUrl?: string | null;
   } = {};
 
   if (body.title != null) data.title = String(body.title).trim();
@@ -58,6 +60,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
   else if (body.dueAt) {
     const d = new Date(body.dueAt);
     if (!Number.isNaN(d.getTime())) data.dueAt = d;
+  }
+  if (body.commitUrl !== undefined) {
+    data.commitUrl = sanitizeCommitUrl(body.commitUrl);
   }
 
   const task = await prisma.task.update({

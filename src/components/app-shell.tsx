@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           leftOpen && "md:pl-64"
         )}
       >
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--background)]/95 px-3 backdrop-blur-sm md:px-5">
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--background)]/90 px-3 shadow-[0_12px_40px_-24px_var(--accent-glow),0_1px_0_0_var(--accent-dim)] backdrop-blur-md md:px-5">
           <Button
             type="button"
             variant="ghost"
@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Button>
           <Link
             href="/"
-            className="font-display text-lg font-semibold tracking-tight text-[var(--foreground)]"
+            className="font-display text-lg font-semibold tracking-tight text-[var(--foreground)] transition-colors duration-200 hover:text-[var(--accent)]"
           >
             On Top
           </Link>
@@ -123,7 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {!leftOpen && hydrated && (
         <button
           type="button"
-          className="fixed bottom-6 left-0 z-10 hidden h-24 w-2 rounded-r-md bg-[var(--border)] opacity-60 transition-opacity hover:opacity-100 md:block"
+          className="fixed bottom-6 left-0 z-10 hidden h-24 w-2 rounded-r-md bg-gradient-to-b from-[var(--accent)]/50 via-[var(--splash)]/35 to-[var(--accent-deep)]/40 opacity-70 shadow-[4px_0_24px_-8px_var(--accent-glow)] transition-all duration-200 hover:opacity-100 hover:shadow-[6px_0_32px_-6px_var(--accent-glow)] md:block"
           aria-label="Open sidebar"
           onClick={toggleLeft}
         />

@@ -33,10 +33,10 @@ function NavLink({
       href={href}
       onClick={onClick}
       className={cn(
-        "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+        "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-all duration-200",
         active
-          ? "bg-[var(--muted)] text-[var(--foreground)]"
-          : "text-[var(--muted-foreground)] hover:bg-[var(--muted)]/60 hover:text-[var(--foreground)]"
+          ? "bg-[var(--accent-dim)] text-[var(--foreground)] shadow-[inset_3px_0_0_0_var(--accent)]"
+          : "text-[var(--muted-foreground)] hover:bg-[var(--splash-dim)] hover:text-[var(--foreground)]"
       )}
     >
       {children}
@@ -115,7 +115,7 @@ export function LeftNav({
         </NavLink>
       </nav>
 
-      <div className="my-6 h-px bg-[var(--border)]" />
+      <div className="my-6 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/25 to-transparent" />
 
       <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
         Projects
@@ -141,7 +141,7 @@ export function LeftNav({
 
       {projectId && (
         <>
-          <div className="my-6 h-px bg-[var(--border)]" />
+          <div className="my-6 h-px bg-gradient-to-r from-transparent via-[var(--accent)]/25 to-transparent" />
           <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
             In this project
           </p>

@@ -27,10 +27,10 @@ export function ProjectTabsNav({
             href={t.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "rounded-md border px-4 py-2 text-sm font-medium transition-colors",
+              "rounded-md border px-4 py-2 text-sm font-medium transition-all duration-200",
               active
-                ? "border-[var(--accent)] bg-[var(--accent)]/20 text-[var(--foreground)] shadow-sm"
-                : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--accent)]/40 hover:text-[var(--foreground)]"
+                ? "border-[var(--accent)]/80 bg-gradient-to-br from-[var(--accent)]/22 to-[var(--splash-dim)] text-[var(--foreground)] shadow-[0_0_28px_-12px_var(--accent-glow),0_0_24px_-14px_var(--splash-glow)]"
+                : "border-[var(--border)] text-[var(--muted-foreground)] hover:border-[var(--accent)]/35 hover:bg-[var(--accent-dim)] hover:text-[var(--foreground)]"
             )}
           >
             {t.label}

@@ -5,6 +5,7 @@ import {
   TaskPriority,
   TaskStatus,
 } from "@/generated/prisma/enums";
+import { sanitizeCommitUrl } from "@/lib/task-constants";
 
 type Ctx = { params: Promise<{ projectId: string }> };
 
@@ -25,7 +26,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
   const tasks = await prisma.task.findMany({
     where: { projectId },
-    orderBy: [{ priority: "desc" }, { dueAt: "asc" }, { createdAt: "desc" }],
+    orderBy: { createdAt: "desc" },
     include: {
       _count: { select: { comments: true } },
     },
@@ -64,6 +65,8 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!Number.isNaN(d.getTime())) dueAt = d;
   }
 
+  const commitUrl = sanitizeCommitUrl(body.commitUrl);
+
   const task = await prisma.task.create({
     data: {
       projectId,
@@ -72,6 +75,7 @@ export async function POST(req: Request, { params }: Ctx) {
       priority,
       status,
       dueAt,
+      commitUrl,
     },
   });
 
