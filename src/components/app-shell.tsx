@@ -1,0 +1,133 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { LeftNav } from "@/components/left-nav";
+import { CalendarPanel } from "@/components/calendar-panel";
+import { Button } from "@/components/ui/button";
+import { Calendar, Menu, PanelLeftClose } from "lucide-react";
+import { useSession } from "next-auth/react";
+import Link from "next/link";
+import { cn } from "@/lib/utils";
+
+const STORAGE_LEFT = "ontop-left-nav";
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { data: session } = useSession();
+  const [leftOpen, setLeftOpen] = useState(false);
+  const [hydrated, setHydrated] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+
+  useEffect(() => {
+    setHydrated(true);
+    const stored = localStorage.getItem(STORAGE_LEFT);
+    if (stored === "open") setLeftOpen(true);
+    else if (stored === "closed") setLeftOpen(false);
+    else setLeftOpen(pathname !== "/");
+  }, [pathname]);
+
+  const toggleLeft = useCallback(() => {
+    setLeftOpen((o) => {
+      const next = !o;
+      localStorage.setItem(STORAGE_LEFT, next ? "open" : "closed");
+      return next;
+    });
+  }, []);
+
+  return (
+    <div className="relative flex min-h-screen flex-1">
+      {/* Left overlay rail */}
+      <div
+        className={cn(
+          "fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[var(--border)] bg-[var(--card)] transition-transform duration-300 ease-out md:w-64",
+          leftOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+        aria-hidden={!leftOpen}
+      >
+        <LeftNav
+          onClose={() => {
+            setLeftOpen(false);
+            localStorage.setItem(STORAGE_LEFT, "closed");
+          }}
+          onNavigate={() => {
+            if (window.innerWidth < 768) {
+              setLeftOpen(false);
+              localStorage.setItem(STORAGE_LEFT, "closed");
+            }
+          }}
+        />
+      </div>
+
+      {leftOpen && (
+        <button
+          type="button"
+          className="fixed inset-0 z-[35] bg-black/50 md:left-64 md:bg-black/30"
+          aria-label="Close menu"
+          onClick={() => {
+            setLeftOpen(false);
+            localStorage.setItem(STORAGE_LEFT, "closed");
+          }}
+        />
+      )}
+
+      <div
+        className={cn(
+          "flex min-h-screen flex-1 flex-col transition-[padding] duration-300 ease-out",
+          leftOpen && "md:pl-64"
+        )}
+      >
+        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--background)]/95 px-3 backdrop-blur-sm md:px-5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="shrink-0"
+            onClick={toggleLeft}
+            aria-label={leftOpen ? "Close sidebar" : "Open sidebar"}
+          >
+            {leftOpen ? (
+              <PanelLeftClose className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
+          </Button>
+          <Link
+            href="/"
+            className="font-display text-lg font-semibold tracking-tight text-[var(--foreground)]"
+          >
+            On Top
+          </Link>
+          <span className="flex-1" />
+          <span className="hidden truncate text-sm text-[var(--muted-foreground)] sm:inline">
+            {session?.user?.email}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            className="shrink-0"
+            aria-label="Open calendar"
+            onClick={() => setCalendarOpen(true)}
+          >
+            <Calendar className="h-5 w-5" />
+          </Button>
+        </header>
+
+        <main className="flex-1 px-4 py-8 md:px-8">{children}</main>
+      </div>
+
+      <CalendarPanel open={calendarOpen} onOpenChange={setCalendarOpen} />
+
+      {/* Edge affordance when left closed (desktop) */}
+      {!leftOpen && hydrated && (
+        <button
+          type="button"
+          className="fixed bottom-6 left-0 z-10 hidden h-24 w-2 rounded-r-md bg-[var(--border)] opacity-60 transition-opacity hover:opacity-100 md:block"
+          aria-label="Open sidebar"
+          onClick={toggleLeft}
+        />
+      )}
+    </div>
+  );
+}

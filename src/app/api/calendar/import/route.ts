@@ -1,0 +1,122 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { requireUserId } from "@/lib/auth-user";
+import { normalizeIcsText } from "@/lib/parse-ics";
+
+const MAX_BYTES = 4 * 1024 * 1024;
+
+/** Google Takeout / macOS often uploads a .zip; `File.text()` still yields binary at start. */
+function looksLikeZipLocalHeader(text: string): boolean {
+  if (text.length < 4) return false;
+  return (
+    text.charCodeAt(0) === 0x50 &&
+    text.charCodeAt(1) === 0x4b &&
+    text.charCodeAt(2) === 3 &&
+    text.charCodeAt(3) === 4
+  );
+}
+
+export async function POST(req: Request) {
+  const r = await requireUserId();
+  if ("error" in r) return r.error;
+
+  const ct = req.headers.get("content-type") ?? "";
+  let text: string;
+  let label = "Imported calendar";
+
+  if (ct.includes("multipart/form-data")) {
+    const form = await req.formData();
+    const direct = form.get("file");
+    const l = form.get("label");
+    if (typeof l === "string" && l.trim()) label = l.trim();
+    let upload: File | null = direct instanceof File ? direct : null;
+    if (!upload) {
+      for (const [, v] of form.entries()) {
+        if (v instanceof File && v.size > 0) {
+          upload = v;
+          break;
+        }
+      }
+    }
+    if (!upload) {
+      return NextResponse.json(
+        { error: 'Add a file (field name "file" or any file part)' },
+        { status: 400 }
+      );
+    }
+    if (upload.size > MAX_BYTES) {
+      return NextResponse.json({ error: "File too large (max 4MB)" }, { status: 400 });
+    }
+    text = normalizeIcsText(await upload.text());
+  } else if (ct.includes("application/json")) {
+    const body = await req.json().catch(() => ({}));
+    text = normalizeIcsText(String(body.ics ?? ""));
+    if (body.label && String(body.label).trim()) label = String(body.label).trim();
+    if (!text) {
+      return NextResponse.json({ error: "ics string required" }, { status: 400 });
+    }
+  } else {
+    return NextResponse.json({ error: "Unsupported content type" }, { status: 415 });
+  }
+
+  if (looksLikeZipLocalHeader(text)) {
+    return NextResponse.json(
+      {
+        error:
+          "This file looks like a ZIP archive. Unzip it and upload the .ics inside (e.g. calendar.ics from Google Takeout), not the whole .zip.",
+      },
+      { status: 400 }
+    );
+  }
+
+  let parsed;
+  try {
+    const { parseIcsString } = await import("@/lib/parse-ics");
+    parsed = await parseIcsString(text);
+  } catch (e) {
+    const detail = e instanceof Error ? e.message : String(e);
+    return NextResponse.json(
+      { error: "Invalid ICS", detail },
+      { status: 400 }
+    );
+  }
+
+  if (parsed.length === 0) {
+    return NextResponse.json({ error: "No events found in file" }, { status: 400 });
+  }
+
+  const source = await prisma.calendarSource.create({
+    data: { userId: r.userId, label },
+  });
+
+  let created = 0;
+  for (const ev of parsed) {
+    try {
+      await prisma.externalEvent.upsert({
+        where: {
+          sourceId_icsUid: { sourceId: source.id, icsUid: ev.icsUid },
+        },
+        create: {
+          userId: r.userId,
+          sourceId: source.id,
+          icsUid: ev.icsUid,
+          summary: ev.summary,
+          startAt: ev.startAt,
+          endAt: ev.endAt,
+          allDay: ev.allDay,
+        },
+        update: {
+          summary: ev.summary,
+          startAt: ev.startAt,
+          endAt: ev.endAt,
+          allDay: ev.allDay,
+        },
+      });
+      created += 1;
+    } catch {
+      /* skip duplicate race */
+    }
+  }
+
+  return NextResponse.json({ sourceId: source.id, label, eventsImported: created });
+}
