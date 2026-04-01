@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { LeftNav } from "@/components/left-nav";
 import { CalendarPanel } from "@/components/calendar-panel";
+import { AssistantDock } from "@/components/assistant-dock";
+import { OpenCalendarProvider } from "@/components/open-calendar-context";
 import { Button } from "@/components/ui/button";
 import { Calendar, Menu, PanelLeftClose } from "lucide-react";
 import { useSession } from "next-auth/react";
@@ -18,6 +20,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [leftOpen, setLeftOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const calendarFocusRef = useRef<Date | undefined>(undefined);
+
+  const openCalendar = useCallback((opts?: { focusDate?: Date }) => {
+    if (opts?.focusDate) calendarFocusRef.current = opts.focusDate;
+    setCalendarOpen(true);
+  }, []);
 
   useEffect(() => {
     setHydrated(true);
@@ -36,6 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
+    <OpenCalendarProvider value={openCalendar}>
     <div className="relative flex min-h-screen flex-1">
       {/* Left overlay rail */}
       <div
@@ -98,6 +107,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           >
             On Top
           </Link>
+          <nav
+            className="hidden items-center gap-0.5 sm:flex"
+            aria-label="Quick navigation"
+          >
+            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" asChild>
+              <Link href="/">Home</Link>
+            </Button>
+            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" asChild>
+              <Link href="/assistant">Assistant</Link>
+            </Button>
+            <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" asChild>
+              <Link href="/settings">Settings</Link>
+            </Button>
+          </nav>
           <span className="flex-1" />
           <span className="hidden truncate text-sm text-[var(--muted-foreground)] sm:inline">
             {session?.user?.email}
@@ -117,7 +140,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="flex-1 px-4 py-8 md:px-8">{children}</main>
       </div>
 
-      <CalendarPanel open={calendarOpen} onOpenChange={setCalendarOpen} />
+      <CalendarPanel
+        open={calendarOpen}
+        onOpenChange={setCalendarOpen}
+        focusTriggerRef={calendarFocusRef}
+      />
+
+      <AssistantDock />
 
       {/* Edge affordance when left closed (desktop) */}
       {!leftOpen && hydrated && (
@@ -129,5 +158,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         />
       )}
     </div>
+    </OpenCalendarProvider>
   );
 }

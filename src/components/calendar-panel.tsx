@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   addMonths,
   eachDayOfInterval,
@@ -16,7 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, Upload, X } from "lucide-react";
+import { REMINDER_SOURCE_ID } from "@/lib/calendar-constants";
+import { ChevronLeft, ChevronRight, Link2, Upload, X } from "lucide-react";
 
 type CalEvent = {
   id: string;
@@ -25,6 +27,9 @@ type CalEvent = {
   endAt: string;
   allDay: boolean;
   source: { id: string; label: string };
+  eventKind?: "external" | "reminder";
+  href?: string;
+  projectTitle?: string;
 };
 
 function formatEventWhen(ev: CalEvent) {
@@ -38,9 +43,12 @@ function formatEventWhen(ev: CalEvent) {
 export function CalendarPanel({
   open,
   onOpenChange,
+  focusTriggerRef,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  /** When opening via `useOpenCalendar({ focusDate })`, parent sets this ref; month view jumps then ref is cleared. */
+  focusTriggerRef?: React.MutableRefObject<Date | undefined>;
 }) {
   const [cursor, setCursor] = useState(() => new Date());
   const [events, setEvents] = useState<CalEvent[]>([]);
@@ -49,10 +57,12 @@ export function CalendarPanel({
   >([]);
   const [filterSource, setFilterSource] = useState<string | "all">("all");
   const [label, setLabel] = useState("");
+  const [icsUrl, setIcsUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);
   const [msg, setMsg] = useState("");
   const [fileInputKey, setFileInputKey] = useState(0);
+  const prevOpen = useRef(false);
 
   const monthStart = startOfMonth(cursor);
   const monthEnd = endOfMonth(cursor);
@@ -89,8 +99,24 @@ export function CalendarPanel({
     };
   }, [open, cursor, fetchCalendarData]);
 
+  useEffect(() => {
+    if (open && !prevOpen.current && focusTriggerRef?.current) {
+      setCursor(startOfMonth(focusTriggerRef.current));
+      focusTriggerRef.current = undefined;
+    }
+    prevOpen.current = open;
+  }, [open, focusTriggerRef]);
+
+  const reminderCount = useMemo(
+    () => events.filter((e) => e.eventKind === "reminder").length,
+    [events]
+  );
+
   const filtered = useMemo(() => {
     if (filterSource === "all") return events;
+    if (filterSource === REMINDER_SOURCE_ID) {
+      return events.filter((e) => e.eventKind === "reminder");
+    }
     return events.filter((e) => e.source.id === filterSource);
   }, [events, filterSource]);
 
@@ -136,6 +162,33 @@ export function CalendarPanel({
     await fetchCalendarData(cursor);
   }
 
+  async function runImportUrl() {
+    const url = icsUrl.trim();
+    if (!url) {
+      setMsg("Paste an https:// calendar URL (e.g. Google secret iCal link).");
+      return;
+    }
+    setImporting(true);
+    setMsg("");
+    const res = await fetch("/api/calendar/import", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        icsUrl: url,
+        label: label.trim() || undefined,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setImporting(false);
+    if (!res.ok) {
+      setMsg(String(data.error ?? "Import failed"));
+      return;
+    }
+    setMsg(`Imported ${data.eventsImported ?? 0} events from the URL.`);
+    setIcsUrl("");
+    await fetchCalendarData(cursor);
+  }
+
   return (
     <>
       {open && (
@@ -170,12 +223,53 @@ export function CalendarPanel({
           {/* Import first: explicit action only — picking a file does nothing until Import */}
           <div className="shrink-0 space-y-3 border-b border-[var(--border)] bg-[var(--muted)]/25 p-4">
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--muted-foreground)]">
-              Import .ics
+              Import calendar
+            </p>
+            <details className="rounded-md border border-[var(--border)]/60 bg-[var(--background)]/40 px-3 py-2 text-xs text-[var(--muted-foreground)]">
+              <summary className="cursor-pointer select-none font-medium text-[var(--foreground)]">
+                Google Calendar — email vs link
+              </summary>
+              <p className="mt-2 leading-relaxed">
+                Your <strong>Gmail address alone</strong> cannot be used to read
+                your calendar — Google does not allow that without signing in
+                (OAuth). What works: export an <strong>.ics</strong> file, or in
+                Google Calendar open <strong>Settings → your calendar →
+                Integrate calendar</strong> and copy the{" "}
+                <strong>Secret address in iCal format</strong> (https URL).
+                Paste that URL below — not your email.
+              </p>
+            </details>
+            <div className="space-y-2">
+              <Label htmlFor="ics-url">Calendar URL (https, optional label above)</Label>
+              <Input
+                id="ics-url"
+                type="url"
+                inputMode="url"
+                autoComplete="off"
+                placeholder="https://calendar.google.com/calendar/ical/…"
+                value={icsUrl}
+                onChange={(e) => {
+                  setIcsUrl(e.target.value);
+                  setMsg("");
+                }}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full gap-2"
+              disabled={importing || !icsUrl.trim()}
+              onClick={() => void runImportUrl()}
+            >
+              <Link2 className="h-4 w-4" />
+              {importing ? "Importing…" : "Import from URL"}
+            </Button>
+            <p className="text-[10px] uppercase tracking-wider text-[var(--muted-foreground)]">
+              Or upload a file
             </p>
             <p className="text-xs text-[var(--muted-foreground)]">
-              Browsing for a file does not import anything. Use{" "}
-              <span className="text-[var(--foreground)]">Import to calendar</span>{" "}
-              when you are ready.
+              Browsing for a file does not import anything until you click{" "}
+              <span className="text-[var(--foreground)]">Import to calendar</span>.
             </p>
             <div className="space-y-2">
               <Label htmlFor="ics-label">Calendar label (optional)</Label>
@@ -269,7 +363,12 @@ export function CalendarPanel({
                         {dayEvents.slice(0, 2).map((ev) => (
                           <div
                             key={ev.id}
-                            className="truncate rounded bg-[var(--accent)]/20 px-0.5 text-[10px] text-[var(--foreground)]"
+                            className={cn(
+                              "truncate rounded px-0.5 text-[10px] text-[var(--foreground)]",
+                              ev.eventKind === "reminder"
+                                ? "bg-amber-500/25"
+                                : "bg-[var(--accent)]/20"
+                            )}
                             title={ev.summary}
                           >
                             {ev.summary}
@@ -297,7 +396,10 @@ export function CalendarPanel({
                 value={filterSource}
                 onChange={(e) => setFilterSource(e.target.value)}
               >
-                <option value="all">All sources</option>
+                <option value="all">Everything (ICS + reminders)</option>
+                <option value={REMINDER_SOURCE_ID}>
+                  Reminders only ({reminderCount})
+                </option>
                 {sources.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.label} ({s._count.events})
@@ -321,19 +423,35 @@ export function CalendarPanel({
                   .map((ev) => (
                     <li
                       key={ev.id}
-                      className="rounded-md border border-[var(--border)] px-3 py-2 text-sm"
+                      className={cn(
+                        "rounded-md border px-3 py-2 text-sm",
+                        ev.eventKind === "reminder"
+                          ? "border-amber-500/35 bg-amber-500/5"
+                          : "border-[var(--border)]"
+                      )}
                     >
-                      <p className="font-medium">{ev.summary}</p>
+                      {ev.href ? (
+                        <Link
+                          href={ev.href}
+                          className="font-medium text-[var(--foreground)] underline-offset-2 hover:underline"
+                          onClick={() => onOpenChange(false)}
+                        >
+                          {ev.summary}
+                        </Link>
+                      ) : (
+                        <p className="font-medium">{ev.summary}</p>
+                      )}
                       <p className="text-xs text-[var(--muted-foreground)]">
                         {formatEventWhen(ev)} · {ev.source.label}
+                        {ev.projectTitle ? ` · ${ev.projectTitle}` : ""}
                       </p>
                     </li>
                   ))}
               </ul>
               {filtered.length === 0 && (
                 <p className="text-sm text-[var(--muted-foreground)]">
-                  No events in this month. Import an .ics file above, then check
-                  the month where your events occur.
+                  Nothing in this month for this filter. Project reminders appear
+                  automatically; import ICS or a Google iCal URL above for more.
                 </p>
               )}
             </div>

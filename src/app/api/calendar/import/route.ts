@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
 import { normalizeIcsText } from "@/lib/parse-ics";
+import { scheduleReindexCalendar } from "@/lib/workspace-rag-schedule";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -50,10 +51,79 @@ export async function POST(req: Request) {
     text = normalizeIcsText(await upload.text());
   } else if (ct.includes("application/json")) {
     const body = await req.json().catch(() => ({}));
-    text = normalizeIcsText(String(body.ics ?? ""));
-    if (body.label && String(body.label).trim()) label = String(body.label).trim();
+    const icsUrl = typeof body.icsUrl === "string" ? body.icsUrl.trim() : "";
+    if (icsUrl) {
+      let u: URL;
+      try {
+        u = new URL(icsUrl);
+      } catch {
+        return NextResponse.json({ error: "Invalid calendar URL" }, { status: 400 });
+      }
+      if (u.protocol !== "https:") {
+        return NextResponse.json(
+          {
+            error:
+              "Only https:// URLs are allowed. In Google Calendar use “Secret address in iCal format”.",
+          },
+          { status: 400 }
+        );
+      }
+      const h = u.hostname.toLowerCase();
+      if (
+        h === "localhost" ||
+        h === "127.0.0.1" ||
+        h.startsWith("192.168.") ||
+        h.endsWith(".local")
+      ) {
+        return NextResponse.json({ error: "That host is not allowed" }, { status: 400 });
+      }
+      if (body.label && String(body.label).trim()) {
+        label = String(body.label).trim();
+      } else {
+        label = "Subscribed calendar";
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 20000);
+      let fetchRes: Response;
+      try {
+        fetchRes = await fetch(icsUrl, {
+          signal: ctrl.signal,
+          headers: {
+            "User-Agent": "OntopCalendar/1.0",
+            Accept: "text/calendar, text/plain, */*",
+          },
+        });
+      } catch {
+        clearTimeout(timer);
+        return NextResponse.json(
+          { error: "Could not download calendar (timeout or network error)" },
+          { status: 502 }
+        );
+      }
+      clearTimeout(timer);
+      if (!fetchRes.ok) {
+        return NextResponse.json(
+          { error: `Calendar URL returned HTTP ${fetchRes.status}` },
+          { status: 502 }
+        );
+      }
+      const raw = await fetchRes.text();
+      if (raw.length > MAX_BYTES) {
+        return NextResponse.json(
+          { error: "Downloaded calendar too large (max 4MB)" },
+          { status: 400 }
+        );
+      }
+      text = normalizeIcsText(raw);
+    } else {
+      text = normalizeIcsText(String(body.ics ?? ""));
+      if (body.label && String(body.label).trim()) label = String(body.label).trim();
+    }
     if (!text) {
-      return NextResponse.json({ error: "ics string required" }, { status: 400 });
+      return NextResponse.json(
+        { error: "Provide ics text, icsUrl, or upload a file" },
+        { status: 400 }
+      );
     }
   } else {
     return NextResponse.json({ error: "Unsupported content type" }, { status: 415 });
@@ -117,6 +187,8 @@ export async function POST(req: Request) {
       /* skip duplicate race */
     }
   }
+
+  scheduleReindexCalendar(r.userId);
 
   return NextResponse.json({ sourceId: source.id, label, eventsImported: created });
 }

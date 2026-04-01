@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
+import { scheduleReindexProject } from "@/lib/workspace-rag-schedule";
 
 type Ctx = { params: Promise<{ projectId: string }> };
 
@@ -47,6 +48,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     where: { id: projectId },
     data,
   });
+
+  scheduleReindexProject(r.userId, projectId);
 
   return NextResponse.json(project);
 }

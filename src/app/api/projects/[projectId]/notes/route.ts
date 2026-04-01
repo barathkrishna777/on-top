@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
+import { scheduleReindexNote } from "@/lib/workspace-rag-schedule";
 
 type Ctx = { params: Promise<{ projectId: string }> };
 
@@ -48,6 +49,8 @@ export async function POST(req: Request, { params }: Ctx) {
       content: String(body.content ?? ""),
     },
   });
+
+  scheduleReindexNote(r.userId, projectId, note.id);
 
   return NextResponse.json(note);
 }

@@ -34,7 +34,10 @@ export async function PATCH(req: Request) {
 
   const body = await req.json().catch(() => ({}));
 
-  const data: { name?: string | null; githubAccessToken?: string | null } = {};
+  const data: {
+    name?: string | null;
+    githubAccessToken?: string | null;
+  } = {};
 
   if (body.name !== undefined) {
     const n = String(body.name ?? "").trim();

@@ -2,6 +2,8 @@
 
 import { useEffect, useState, use } from "react";
 import { format } from "date-fns";
+import { CalendarDays } from "lucide-react";
+import { useOpenCalendar } from "@/components/open-calendar-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +27,7 @@ export default function RemindersPage({
   params: Promise<{ projectId: string }>;
 }) {
   const { projectId } = use(params);
+  const openCalendar = useOpenCalendar();
   const [items, setItems] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -128,15 +131,31 @@ export default function RemindersPage({
                 {format(new Date(r.fireAt), "MMM d, yyyy HH:mm")}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-red-400"
-              onClick={() => remove(r.id)}
-            >
-              Delete
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {openCalendar ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  onClick={() =>
+                    openCalendar({ focusDate: new Date(r.fireAt) })
+                  }
+                >
+                  <CalendarDays className="h-4 w-4" />
+                  In calendar
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-red-400"
+                onClick={() => remove(r.id)}
+              >
+                Delete
+              </Button>
+            </div>
           </li>
         ))}
       </ul>

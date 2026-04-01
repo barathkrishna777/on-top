@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
+import { scheduleReindexTask } from "@/lib/workspace-rag-schedule";
 import {
   TaskPriority,
   TaskStatus,
@@ -78,6 +79,8 @@ export async function POST(req: Request, { params }: Ctx) {
       commitUrl,
     },
   });
+
+  scheduleReindexTask(r.userId, projectId, task.id);
 
   return NextResponse.json(task);
 }

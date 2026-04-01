@@ -123,7 +123,9 @@ export default function SettingsPage() {
       <div>
         <h1 className="font-display text-3xl font-semibold">Profile & settings</h1>
         <p className="mt-1 text-sm text-[var(--muted-foreground)]">
-          Account details and GitHub access for linked repositories.
+          Account details and GitHub access. The workspace assistant reads{" "}
+          <code className="text-xs">ANTHROPIC_API_KEY</code> from{" "}
+          <code className="text-xs">.env</code> only (not stored in your profile).
         </p>
       </div>
 

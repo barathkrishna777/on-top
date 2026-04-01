@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
+import { scheduleReindexReminder } from "@/lib/workspace-rag-schedule";
 
 type Ctx = { params: Promise<{ projectId: string }> };
 
@@ -49,6 +50,8 @@ export async function POST(req: Request, { params }: Ctx) {
   const reminder = await prisma.reminder.create({
     data: { projectId, title, fireAt },
   });
+
+  scheduleReindexReminder(r.userId, projectId, reminder.id);
 
   return NextResponse.json(reminder);
 }

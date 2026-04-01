@@ -14,6 +14,7 @@ import {
   LogOut,
   PanelLeftClose,
   Settings,
+  Sparkles,
   StickyNote,
 } from "lucide-react";
 
@@ -104,6 +105,14 @@ export function LeftNav({
         >
           <Home className="h-4 w-4" />
           Home
+        </NavLink>
+        <NavLink
+          href="/assistant"
+          onClick={onNavigate}
+          active={pathname.startsWith("/assistant")}
+        >
+          <Sparkles className="h-4 w-4" />
+          Assistant
         </NavLink>
         <NavLink
           href="/settings"

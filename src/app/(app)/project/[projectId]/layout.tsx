@@ -1,8 +1,11 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft, Settings } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { ProjectGithub } from "@/components/project-github";
 import { ProjectTabsNav } from "@/components/project-tabs-nav";
+import { Button } from "@/components/ui/button";
 
 export default async function ProjectLayout({
   children,
@@ -30,6 +33,22 @@ export default async function ProjectLayout({
 
   return (
     <div className="mx-auto max-w-6xl">
+      <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-[var(--border)]/60 pb-4">
+        <Button variant="outline" size="sm" className="gap-1.5" asChild>
+          <Link href="/">
+            <ArrowLeft className="h-4 w-4" />
+            Dashboard
+          </Link>
+        </Button>
+        <span className="hidden h-4 w-px bg-[var(--border)] sm:block" aria-hidden />
+        <Button variant="ghost" size="sm" className="gap-1.5 text-[var(--muted-foreground)]" asChild>
+          <Link href="/settings">
+            <Settings className="h-4 w-4" />
+            Settings
+          </Link>
+        </Button>
+      </div>
+
       <div className="mb-8 flex flex-col gap-4 border-b border-[var(--border)] pb-8">
         <div className="flex flex-wrap items-start gap-4">
           <span

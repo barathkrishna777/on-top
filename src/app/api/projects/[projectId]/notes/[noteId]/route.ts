@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
+import { SOURCE_NOTE } from "@/lib/workspace-rag";
+import {
+  scheduleDeleteChunks,
+  scheduleReindexNote,
+} from "@/lib/workspace-rag-schedule";
 
 type Ctx = { params: Promise<{ projectId: string; noteId: string }> };
 
@@ -49,6 +54,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     data,
   });
 
+  scheduleReindexNote(r.userId, projectId, noteId);
+
   return NextResponse.json(note);
 }
 
@@ -63,5 +70,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   }
 
   await prisma.note.delete({ where: { id: noteId } });
+  scheduleDeleteChunks(SOURCE_NOTE, noteId);
   return NextResponse.json({ ok: true });
 }

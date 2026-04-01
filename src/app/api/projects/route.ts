@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
+import { scheduleReindexProject } from "@/lib/workspace-rag-schedule";
 
 export async function GET() {
   const r = await requireUserId();
@@ -33,6 +34,8 @@ export async function POST(req: Request) {
       userId: r.userId,
     },
   });
+
+  scheduleReindexProject(r.userId, project.id);
 
   return NextResponse.json(project);
 }

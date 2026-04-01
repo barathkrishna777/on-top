@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
+import { SOURCE_REMINDER } from "@/lib/workspace-rag";
+import {
+  scheduleDeleteChunks,
+  scheduleReindexReminder,
+} from "@/lib/workspace-rag-schedule";
 
 type Ctx = { params: Promise<{ projectId: string; reminderId: string }> };
 
@@ -41,6 +46,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     data,
   });
 
+  scheduleReindexReminder(r.userId, projectId, reminderId);
+
   return NextResponse.json(reminder);
 }
 
@@ -55,5 +62,6 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   }
 
   await prisma.reminder.delete({ where: { id: reminderId } });
+  scheduleDeleteChunks(SOURCE_REMINDER, reminderId);
   return NextResponse.json({ ok: true });
 }

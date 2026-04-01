@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireUserId } from "@/lib/auth-user";
 import {
+  schedulePurgeTaskIndex,
+  scheduleReindexTask,
+} from "@/lib/workspace-rag-schedule";
+import {
   TaskPriority,
   TaskStatus,
 } from "@/generated/prisma/enums";
@@ -70,6 +74,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     data,
   });
 
+  scheduleReindexTask(r.userId, projectId, taskId);
+
   return NextResponse.json(task);
 }
 
@@ -83,6 +89,15 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
+  const comments = await prisma.taskComment.findMany({
+    where: { taskId },
+    select: { id: true },
+  });
+
   await prisma.task.delete({ where: { id: taskId } });
+  schedulePurgeTaskIndex(
+    taskId,
+    comments.map((c) => c.id)
+  );
   return NextResponse.json({ ok: true });
 }
